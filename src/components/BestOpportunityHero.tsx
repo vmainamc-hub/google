@@ -28,6 +28,8 @@ import {
   Lock
 } from 'lucide-react';
 import { DBotHandoffEngine } from '../lib/dbot-handoff';
+import { ObservationWindowPanel } from './ObservationWindowPanel';
+import { observationLayer } from '../lib/sentinel/observation-layer';
 
 interface BestOpportunityHeroProps {
   candidate: OpportunityCandidate | null;
@@ -241,8 +243,12 @@ Invalidation: ${candidate.invalidationConditions.join(' | ')}`;
           </div>
         </div>
 
-        {/* Trigger State & Signal Quality Badges */}
-        <div className="flex items-center gap-2.5 w-full lg:w-auto justify-start lg:justify-end">
+        {/* Trigger State & Signal Quality Badges & Observation Stage */}
+        <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-start lg:justify-end">
+          <ObservationWindowPanel
+            observationState={candidate.observationState || observationLayer.getPropositionObservation(candidate.market, candidate.contract)}
+            compact={true}
+          />
           {getTriggerStateBadge()}
           <span className={`px-3 py-1 rounded-lg text-xs font-bold border font-mono ${getSignalBadgeColor(candidate.signalState)}`}>
             {candidate.signalState.replace('_', ' ')}

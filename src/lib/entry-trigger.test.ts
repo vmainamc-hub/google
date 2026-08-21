@@ -24,14 +24,15 @@ describe('EntryTriggerEngine — Entry Digit Latching & DBot Win Expectancy', ()
     totalTicks: 100,
     digitStats: mockDigitStats,
     greenDigit: 7,
+    secondGreenDigit: 6,
     redDigit: 1,
+    secondRedDigit: 0,
     mostIncreasingDigit: 7,
     mostDecreasingDigit: 1,
     evenPercentage: 50,
     oddPercentage: 50,
     entropy: 0.98,
-    distributionAnomalyScore: 10,
-    rollingRepetitionScore: 5,
+    lastUpdated: Date.now(),
   };
 
   // Generate 60 ticks where digit 7 is consistently followed by 8 or 9 (winning for OVER_2)

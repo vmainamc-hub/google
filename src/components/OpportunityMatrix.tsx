@@ -196,9 +196,18 @@ export const OpportunityMatrix: React.FC<OpportunityMatrixProps> = ({
                           </div>
 
                           <div className="text-[9px] text-slate-400 flex items-center justify-between border-t border-slate-800/80 pt-0.5">
-                            <span className={`truncate text-[8px] font-bold ${
+                            <span className={`truncate text-[8px] font-bold flex items-center gap-1 ${
                               candidate.finalDecision?.verdict === 'CLEARED' ? 'text-emerald-400' : 'text-slate-400'
                             }`}>
+                              {candidate.observationState?.currentStage === 'ACTIVE_LEADER' && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" title="Stage: ACTIVE LEADER" />
+                              )}
+                              {candidate.observationState?.currentStage === 'READY_FOR_ENTRY' && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" title="Stage: READY FOR ENTRY" />
+                              )}
+                              {candidate.observationState?.currentStage === 'CONFIRMED' && (
+                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="Stage: CONFIRMED" />
+                              )}
                               {candidate.finalDecision?.verdict === 'CLEARED' ? '✓ CLEARED' : candidate.finalDecision?.verdict?.replace('HELD_', '') || 'WAIT'}
                             </span>
                             <span className="text-slate-300 font-bold">

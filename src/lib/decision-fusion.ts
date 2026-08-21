@@ -14,6 +14,8 @@ import { ExecutionSurvivalEngine } from './execution-survival';
 import { FinalDecisionEngine } from './sentinel/final-decision';
 import { CircuitBreakerEngine } from './risk/circuit-breaker';
 import { scanMemory } from './sentinel/scan-memory';
+import { contractPsychology } from './sentinel/digit-psychology';
+import { computePressureField, PRESSURE_WINDOW, PRESSURE_SUB } from './precision-edge-v2/pressure-engine';
 import { CircuitBreakerState } from '../types/sentinel';
 import {
   resolveLeaderLock,
@@ -22,6 +24,10 @@ import {
   DEFAULT_LEADER_LOCK_CONFIG,
   LeaderLockCandidateInput,
 } from './apex/leader-lock';
+import { buildDigitIntel } from './apex/digit-intel';
+import { winningSideMomentum, applyWinningSideMomentum } from './sentinel/winning-side-momentum';
+import { evaluateSignalGovernance } from './apex/global-veto';
+import { observationLayer } from './sentinel/observation-layer';
 
 export class DecisionFusionEngine {
   private scanMemory: ScanMemoryRecord[] = [];
@@ -81,6 +87,11 @@ export class DecisionFusionEngine {
 
       const tailDigit = history.length > 0 ? history[history.length - 1].digit : canonical.greenDigit;
 
+      // Compute Live Scarcity & Pressure Field once per market across the canonical/kinetic window
+      const rawDigits = history.map(t => t.digit);
+      const pressureField = computePressureField(rawDigits, PRESSURE_WINDOW, PRESSURE_SUB);
+      const digitIntel = buildDigitIntel(rawDigits);
+
       // Evaluate each supported Over/Under contract for this market
       CONTRACT_LIST.forEach((contract) => {
         const spec = CONTRACT_SPECS[contract];
@@ -122,41 +133,43 @@ export class DecisionFusionEngine {
         if (survivalMetrics.survivalLabel === 'FRAGILE') dangerScore += 15;
         dangerScore = Math.max(5, Math.min(95, Math.round(dangerScore)));
 
-        // 6. Contract Psychology & Parity Checks
-        let psychologyBonus = 0;
-        if (isOver) {
-          // Over: Green digit preferred Even (0,2,4,6,8)
-          if (canonical.greenDigit % 2 === 0) psychologyBonus += 3;
-          // Winning side contains most increasing digit
-          if (spec.winningDigits.includes(canonical.mostIncreasingDigit)) psychologyBonus += 4;
-          // Red digit is on losing side (0,1) -> healthy for Over
-          if (spec.losingDigits.includes(canonical.redDigit)) psychologyBonus += 3;
-        } else {
-          // Under: Green digit preferred Odd (1,3,5,7,9)
-          if (canonical.greenDigit % 2 !== 0) psychologyBonus += 3;
-          // Winning side contains most increasing digit
-          if (spec.winningDigits.includes(canonical.mostIncreasingDigit)) psychologyBonus += 4;
-          // Red digit on losing side (e.g. 8,9)
-          if (spec.losingDigits.includes(canonical.redDigit)) psychologyBonus += 3;
-        }
+        // 6. Contract Psychology & Behavioral Digit Hard-Blocking with Scarcity/Pressure Engine
+        const digitPsychology = contractPsychology(contract, canonical, pressureField);
+        const psychologyBonus = digitPsychology.rankingDelta;
 
-        // 7. Engine Agreement
+        // 7. Winning Side Momentum (strictly reward-only modifier)
+        const winningMom = winningSideMomentum(digitIntel, spec.winningDigits);
+
+        // 8. Governance & Global Veto Check (Level 1 & 2)
+        const governanceTags: string[] = [
+          `CONTRACT:${spec.direction}`,
+          `SIDE_DIGIT:${digitPsychology.positions?.find(p => p.role === 'GREEN')?.digit ?? 'NONE'}`,
+          `LOSING_SIDE:${losingSide.losingPressureLevel === 'HOSTILE' ? 'RISING' : 'CALM'}`,
+        ];
+        const governance = evaluateSignalGovernance({
+          tags: governanceTags,
+          contract,
+          symbol,
+          entryDigit: entryPointRes.selectedEntryDigit,
+        });
+
+        // 9. Engine Agreement
         let engineAgreement: EngineAgreementState = 'NEUTRAL';
         const agreesCount = (absoluteEdge > 0 ? 1 : 0) + 
-                            (losingSide.losingPressureLevel === 'NORMAL' ? 1 : 0) + 
+                            (losingSide.losingPressureLevel === 'CALM' ? 1 : 0) + 
                             (entryPointRes.selectedEntryDigit !== null ? 1 : 0) + 
                             (survivalMetrics.survivalLabel === 'STRONG' ? 1 : 0);
 
-        if (agreesCount >= 3 && dangerScore <= 40) {
+        if (agreesCount >= 3 && dangerScore <= 40 && !digitPsychology.hardBlock && !governance.vetoed) {
           engineAgreement = 'SUPPORT';
-        } else if (losingSide.isHardBlocked || dangerScore >= 75) {
+        } else if (losingSide.isHardBlocked || digitPsychology.hardBlock || governance.vetoed || dangerScore >= 75) {
           engineAgreement = 'STRONG_CONFLICT';
         } else if (dangerScore >= 55 || absoluteEdge < -2.0) {
           engineAgreement = 'CONFLICT';
         }
 
-        // 8. Bounded Score Fusion
-        // Base score anchors around 60 + edge scaled + entry quality - danger penalty
+        // 10. Bounded Score Fusion
+        // Base score anchors around 55 + edge scaled + entry quality - danger penalty
         let baseScore = 55 + (absoluteEdge * 3.0);
         baseScore += psychologyBonus;
         baseScore += (entryPointRes.entryConfidence - 60) * 0.25;
@@ -167,6 +180,12 @@ export class DecisionFusionEngine {
         if (survivalMetrics.survivalLabel === 'STRONG') baseScore += 4;
         else if (survivalMetrics.survivalLabel === 'FRAGILE') baseScore -= 6;
 
+        // Apply Winning Side Momentum modifier (reward only 1.0 to 1.06)
+        baseScore = baseScore * winningMom.modifier;
+
+        // Apply Level 2 governance penalty (if any)
+        baseScore -= governance.suggestedPenalty;
+
         // Primary preference tie-breaker (+4 for Over 2 / Under 7)
         if (spec.isPrimaryPreference) {
           baseScore += DEFAULT_CONFIG.primaryPreferenceBonus;
@@ -176,9 +195,10 @@ export class DecisionFusionEngine {
         const scanDeriv = scanMemory.derive(symbol, contract, Math.round(baseScore), entryPointRes.selectedEntryDigit);
         baseScore -= scanDeriv.stagnationPenalty;
 
-        // Hard Block check
-        if (losingSide.isHardBlocked) {
-          baseScore = Math.min(45, baseScore);
+        // Hard Block check (Losing Side, Digit Psychology, or Level 1 Global Veto)
+        const isHardBlocked = losingSide.isHardBlocked || digitPsychology.hardBlock || governance.vetoed;
+        if (isHardBlocked) {
+          baseScore = Math.min(20, baseScore);
         }
 
         const opportunityScore = Math.max(10, Math.min(98, Math.round(baseScore)));
@@ -192,7 +212,7 @@ export class DecisionFusionEngine {
 
         // Classify Unified Signal State
         let signalState: SignalState = 'WATCH';
-        if (losingSide.isHardBlocked || engineAgreement === 'STRONG_CONFLICT') {
+        if (isHardBlocked || engineAgreement === 'STRONG_CONFLICT') {
           signalState = 'BLOCKED';
         } else if (opportunityScore >= DEFAULT_CONFIG.minScoreForStrong && entryPointRes.selectedEntryDigit !== null && dangerScore < 45) {
           signalState = 'STRONG';
@@ -212,6 +232,12 @@ export class DecisionFusionEngine {
         const whyNumberOne: string[] = [];
         whyNumberOne.push(`Absolute edge is +${absoluteEdge}% over ${theoreticalPct}% theoretical benchmark.`);
         whyNumberOne.push(`Losing side (${losingSide.losingDigits.join(', ')}) pressure is ${losingSide.losingPressureLevel.toLowerCase()} with aggregate threat at ${losingSide.aggregateLosingScore}/100.`);
+        if (winningMom.modifier > 1.0) {
+          whyNumberOne.push(`Winning-side momentum confirmed: ${winningMom.reason} (Score boost ×${winningMom.modifier.toFixed(3)}).`);
+        }
+        if (governance.reasons.length > 0 && !governance.vetoed) {
+          whyNumberOne.push(`Governance risk: ${governance.reasons.join('; ')}.`);
+        }
         if (entryPointRes.selectedEntryDigit !== null) {
           whyNumberOne.push(`Validated entry point discovered on digit ${entryPointRes.selectedEntryDigit} with ${entryTrigger.preferredTouch.toLowerCase().replace('_', ' ')} preference.`);
         } else {
@@ -225,6 +251,9 @@ export class DecisionFusionEngine {
         }
 
         const invalidationConditions: string[] = [];
+        if (governance.vetoed) {
+          invalidationConditions.push(`VETOED BY OPERATOR GLOBAL RISK RULE: ${governance.reasons[0]}`);
+        }
         invalidationConditions.push(`Sudden acceleration in losing-side digits (${losingSide.losingDigits.join(', ')}) above velocity +2.0%.`);
         if (losingSide.specialRiskDigit !== null) {
           invalidationConditions.push(`Abnormal clustering or rapid repeat appearances of special watch digit ${losingSide.specialRiskDigit}.`);
@@ -250,6 +279,11 @@ export class DecisionFusionEngine {
           engineAgreement,
           canonicalState: canonical,
           losingSide,
+          pressureField,
+          digitPsychology,
+          digitIntel,
+          winningMomentum: winningMom,
+          governance,
           selectedEntryDigit: entryPointRes.selectedEntryDigit,
           entryConfidence: entryPointRes.entryConfidence,
           entryTrigger,
@@ -324,6 +358,17 @@ export class DecisionFusionEngine {
       });
       if (displayedOpportunity) {
         displayedOpportunity.leaderLock = result;
+      }
+    }
+
+    // Stateful Market / Proposition Observation Layer
+    if (finalRanked.length > 0) {
+      const { propositionStates } = observationLayer.observeCandidates(finalRanked, now);
+      finalRanked.forEach(c => {
+        c.observationState = propositionStates.get(c.id);
+      });
+      if (displayedOpportunity) {
+        displayedOpportunity.observationState = propositionStates.get(displayedOpportunity.id);
       }
     }
 

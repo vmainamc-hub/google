@@ -6,6 +6,7 @@ import { runSentinelPipeline, PipelineCandidateInput } from '../lib/sentinel/pip
 import { SentinelCandidateReport } from '../lib/sentinel/types';
 import { tradeFeedbackStore } from '../lib/sentinel/trade-feedback';
 import { operatorLearning } from '../lib/sentinel/operator-learning';
+import { observationLayer } from '../lib/sentinel/observation-layer';
 import { SUPPORTED_MARKETS, CONTRACT_SPECS, EXCLUDED_MARKET_SYMBOLS } from '../lib/constants';
 import { ContractType, Digit, MarketRegime } from '../types/sentinel';
 
@@ -123,5 +124,6 @@ export function useApexSentinel(
     runScan,
     recordFeedback,
     registerHypothesis,
+    observationLayer,
   };
 }

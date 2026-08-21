@@ -3,7 +3,9 @@ import { CanonicalDigitState, TickRecord, MarketSimulatorStats, OpportunityCandi
 import { DigitDistributionPanel } from './DigitDistributionPanel';
 import { LosingSidePanel } from './LosingSidePanel';
 import { LosingSideIntelligenceEngine } from '../lib/losing-side';
-import { X, Activity, TrendingUp, Clock, Bot, Shield, CheckCircle2 } from 'lucide-react';
+import { ObservationWindowPanel } from './ObservationWindowPanel';
+import { observationLayer } from '../lib/sentinel/observation-layer';
+import { X, Activity, TrendingUp, Clock, Bot, Shield, CheckCircle2, Eye } from 'lucide-react';
 import { CONTRACT_LIST } from '../lib/constants';
 
 interface MarketDetailModalProps {
@@ -118,6 +120,16 @@ export const MarketDetailModal: React.FC<MarketDetailModalProps> = ({
             </div>
 
             <LosingSidePanel assessment={losingAssessment} />
+
+            {/* Stateful Observation Window for this Contract */}
+            <div className="pt-2">
+              <ObservationWindowPanel
+                observationState={observationLayer.getPropositionObservation(symbol, selectedContract)}
+                marketObservation={observationLayer.getMarketObservation(symbol)}
+                marketSymbol={symbol}
+                contract={selectedContract}
+              />
+            </div>
           </div>
 
           {/* Simulator Performance for this symbol */}

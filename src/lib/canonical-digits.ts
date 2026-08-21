@@ -1,5 +1,13 @@
 import { Digit, DigitStat, CanonicalDigitState, TickRecord } from '../types/sentinel';
 
+/**
+ * RECENCY_WINDOW = 200 ticks.
+ * Deliberately captures macro structural distribution rotation and canonical baseline stability.
+ * Distinct from PRESSURE_SUB (150 ticks in precision-edge-v2/pressure-engine.ts), which isolates
+ * rapid kinetic momentum and short-term scarcity phase transitions before structural canonical shifts.
+ */
+export const RECENCY_WINDOW = 200;
+
 export class CanonicalDigitEngine {
   private symbol: string;
   private maxHistory: number = 1000;

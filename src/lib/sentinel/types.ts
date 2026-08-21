@@ -203,6 +203,17 @@ export interface DigitPsychologyReport {
   mostDecreasingDigit: Digit;
   stability: DigitPsychologyStability;
   psychologyModifier: number; // Bounded -3 to +3
+  hardBlock: boolean;
+  hardBlockReason: string | null;
+  detail: string;
+}
+
+export interface ContractPsychology {
+  verdict: 'SUPPORT' | 'NEUTRAL' | 'CONFLICT';
+  score: number;
+  rankingDelta: number; // -4 to +4
+  hardBlock: boolean;
+  hardBlockReason: string | null;
   detail: string;
 }
 
@@ -355,7 +366,8 @@ export interface SentinelCandidateReport {
   executionInstruction: ExecutionInstructionReport;
   
   // Secondary Dimensions
-  digitPsychology: DigitPsychologyReport;
+  digitPsychology: ContractPsychology;
+  pressureField?: import('../precision-edge-v2/pressure-engine').PressureField;
   losingSidePressure: LosingSidePressureReport;
   specialDigits: OperatorSpecialDigitsReport;
   convergence: ConvergenceReport;
@@ -367,6 +379,12 @@ export interface SentinelCandidateReport {
   signalState: 'STRONG' | 'VALID' | 'VALID_WAIT_ENTRY' | 'WATCH' | 'EXPLORATORY' | 'BLOCKED';
   singleSentenceVerdict: string;
   leaderLock?: import('../apex/leader-lock').LeaderLockResult;
+  winningMomentum?: import('./winning-side-momentum').WinningSideMomentum;
+  evidenceProfile?: import('../apex/market-state-evidence').EvidenceProfile;
+  governance?: import('../apex/global-veto').SignalGovernanceResult;
+  entryAssessment?: import('../apex/entry').EntryAssessment;
+  digitIntel?: import('../apex/digit-intel').DigitIntel;
+  observationState?: import('./observation-layer').PropositionObservationState;
   
   timestamp: number;
 }

@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { SentinelCandidateReport } from '../lib/sentinel/types';
+import { ObservationWindowPanel } from './ObservationWindowPanel';
+import { observationLayer } from '../lib/sentinel/observation-layer';
 import { 
   ShieldCheck, 
   ShieldAlert, 
@@ -17,7 +19,8 @@ import {
   ChevronUp,
   Cpu,
   Clock,
-  Lock
+  Lock,
+  Eye
 } from 'lucide-react';
 
 interface SentinelEdgePanelProps {
@@ -31,7 +34,7 @@ export const SentinelEdgePanel: React.FC<SentinelEdgePanelProps> = ({
   onOpenDBot,
   onInspectMarket,
 }) => {
-  const [activeStageTab, setActiveStageTab] = useState<'SETUP_FACTORS' | 'DANGER_COMPONENTS' | 'DIRECTION_VOTES' | 'SURVIVAL_SEQUENCE'>('SETUP_FACTORS');
+  const [activeStageTab, setActiveStageTab] = useState<'OBSERVATION_WINDOW' | 'SETUP_FACTORS' | 'DANGER_COMPONENTS' | 'DIRECTION_VOTES' | 'SURVIVAL_SEQUENCE' | 'KINETIC_SCARCITY'>('OBSERVATION_WINDOW');
 
   if (!candidate) {
     return (
@@ -168,6 +171,18 @@ export const SentinelEdgePanel: React.FC<SentinelEdgePanelProps> = ({
       <div className="space-y-3">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-2">
           <button
+            onClick={() => setActiveStageTab('OBSERVATION_WINDOW')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-1.5 ${
+              activeStageTab === 'OBSERVATION_WINDOW'
+                ? 'bg-cyan-500 text-slate-950 shadow-md'
+                : 'bg-slate-950 text-cyan-400 hover:text-cyan-300 border border-cyan-500/30'
+            }`}
+          >
+            <Eye className="w-3.5 h-3.5" />
+            Observation Window & Lifecycle
+          </button>
+
+          <button
             onClick={() => setActiveStageTab('SETUP_FACTORS')}
             className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
               activeStageTab === 'SETUP_FACTORS'
@@ -210,7 +225,28 @@ export const SentinelEdgePanel: React.FC<SentinelEdgePanelProps> = ({
           >
             Execution Survival & Convergence
           </button>
+
+          <button
+            onClick={() => setActiveStageTab('KINETIC_SCARCITY')}
+            className={`px-3 py-1.5 rounded-lg text-xs font-mono font-bold transition-all ${
+              activeStageTab === 'KINETIC_SCARCITY'
+                ? 'bg-amber-400 text-slate-950 shadow-md font-black'
+                : 'bg-slate-950 text-amber-400/80 hover:text-amber-300 border border-amber-500/30'
+            }`}
+          >
+            Scarcity & Pressure Field {candidate.digitPsychology?.hardBlock ? '⚠️ BLOCKED' : '✓ GATED'}
+          </button>
         </div>
+
+        {/* TAB 0: OBSERVATION WINDOW & LIFECYCLE */}
+        {activeStageTab === 'OBSERVATION_WINDOW' && (
+          <ObservationWindowPanel
+            observationState={candidate.observationState || observationLayer.getPropositionObservation(candidate.market, candidate.contract)}
+            marketObservation={observationLayer.getMarketObservation(candidate.market)}
+            marketSymbol={candidate.market}
+            contract={candidate.contract}
+          />
+        )}
 
         {/* TAB 1: ATTRIBUTED SETUP FACTORS */}
         {activeStageTab === 'SETUP_FACTORS' && (
@@ -355,6 +391,131 @@ export const SentinelEdgePanel: React.FC<SentinelEdgePanelProps> = ({
                 </div>
               </div>
             </div>
+          </div>
+        )}
+
+        {/* TAB 5: KINETIC SCARCITY & PRESSURE FIELD ENGINE */}
+        {activeStageTab === 'KINETIC_SCARCITY' && (
+          <div className="space-y-4 text-xs font-mono">
+            {/* Behavioral Hard-Block Status Banner */}
+            <div className={`p-4 rounded-xl border ${
+              candidate.digitPsychology?.hardBlock
+                ? 'bg-red-950/80 border-red-500/80 text-red-200'
+                : 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200'
+            }`}>
+              <div className="flex items-center gap-2 font-bold text-sm">
+                {candidate.digitPsychology?.hardBlock ? (
+                  <ShieldAlert className="w-5 h-5 text-red-400 shrink-0" />
+                ) : (
+                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0" />
+                )}
+                <span>
+                  {candidate.digitPsychology?.hardBlock ? 'HARD-BLOCK ACTIVE (PSYCHOLOGY GATE REJECTED)' : 'BEHAVIORAL PSYCHOLOGY & KINETIC GATE CLEARED'}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs text-slate-300 leading-relaxed">
+                {candidate.digitPsychology?.hardBlockReason || candidate.digitPsychology?.detail || 'All 4 critical roles and Green dual-condition rules satisfied without losing-side strengthening.'}
+              </p>
+            </div>
+
+            {/* Critical Digit Role Matrix */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-emerald-400 font-bold uppercase block">GREEN DIGIT</span>
+                <div className="font-black text-emerald-300 text-lg mt-0.5">
+                  {candidate.canonicalState?.greenDigit ?? candidate.digitPsychology?.greenDigit ?? '-'}
+                </div>
+                <div className="text-[10px] text-slate-400">Primary Leader</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-teal-400 font-bold uppercase block">2ND GREEN</span>
+                <div className="font-black text-teal-300 text-lg mt-0.5">
+                  {candidate.canonicalState?.secondGreenDigit ?? candidate.digitPsychology?.secondGreenDigit ?? '-'}
+                </div>
+                <div className="text-[10px] text-slate-400">Non-Negotiable</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-red-400 font-bold uppercase block">RED DIGIT</span>
+                <div className="font-black text-red-400 text-lg mt-0.5">
+                  {candidate.canonicalState?.redDigit ?? candidate.digitPsychology?.redDigit ?? '-'}
+                </div>
+                <div className="text-[10px] text-slate-400">Lagging Anchor</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-rose-400 font-bold uppercase block">2ND RED</span>
+                <div className="font-black text-rose-300 text-lg mt-0.5">
+                  {candidate.canonicalState?.secondRedDigit ?? candidate.digitPsychology?.secondRedDigit ?? '-'}
+                </div>
+                <div className="text-[10px] text-slate-400">Non-Negotiable</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-cyan-400 font-bold uppercase block">MOST INCREASING</span>
+                <div className="font-black text-cyan-300 text-lg mt-0.5">
+                  {candidate.canonicalState?.mostIncreasingDigit ?? candidate.digitPsychology?.mostIncreasingDigit ?? '-'}
+                </div>
+                <div className="text-[10px] text-slate-400">+VEL Acceleration</div>
+              </div>
+
+              <div className="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                <span className="text-[10px] text-amber-400 font-bold uppercase block">MOST DECREASING</span>
+                <div className="font-black text-amber-300 text-lg mt-0.5">
+                  {candidate.canonicalState?.mostDecreasingDigit ?? candidate.digitPsychology?.mostDecreasingDigit ?? '-'}
+                </div>
+                <div className="text-[10px] text-slate-400">-VEL Deceleration</div>
+              </div>
+            </div>
+
+            {/* Live 10-Digit Kinetic Pressure Field (1,000 Canonical vs 150 Kinetic) */}
+            {candidate.pressureField && (
+              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs text-cyan-400 font-bold uppercase">
+                    Live Scarcity & Kinetic Momentum Field (1,000 Window / 150 Sub-Window)
+                  </span>
+                  <div className="flex items-center gap-3 text-[11px] text-slate-400">
+                    <span>Dominant: <strong className="text-emerald-400">Digit {candidate.pressureField.dominantDigits?.[0] ?? '-'}</strong></span>
+                    <span>Building: <strong className="text-cyan-300">Digit {candidate.pressureField.buildingDigits?.[0] ?? '-'}</strong></span>
+                    <span>Fading: <strong className="text-rose-400">Digit {candidate.pressureField.fadingDigits?.[0] ?? '-'}</strong></span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+                  {Object.values(candidate.pressureField.digits).map((d: any) => (
+                    <div
+                      key={d.digit}
+                      className={`p-2.5 rounded-lg border text-center ${
+                        d.state === 'dominant' ? 'bg-emerald-950/70 border-emerald-500/80 text-emerald-200' :
+                        d.state === 'building' ? 'bg-cyan-950/70 border-cyan-500/80 text-cyan-200' :
+                        d.state === 'fading' || d.state === 'suppressed' ? 'bg-rose-950/60 border-rose-500/60 text-rose-200' :
+                        d.state === 'exhausting' ? 'bg-purple-950/60 border-purple-500/60 text-purple-200' :
+                        'bg-slate-900 border-slate-800 text-slate-400'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span>Digit {d.digit}</span>
+                        <span className="uppercase text-[9px] px-1 py-0.5 rounded bg-slate-950/60 font-mono">
+                          {d.state}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-[11px] flex justify-between text-slate-300">
+                        <span>Kinetic:</span>
+                        <strong className="text-slate-100">{d.subPercentage ? d.subPercentage.toFixed(1) : (d.subCount ?? 0)}%</strong>
+                      </div>
+                      <div className="text-[10px] flex justify-between text-slate-400">
+                        <span>Mom.:</span>
+                        <strong className={(d.momentum ?? 0) > 0 ? 'text-emerald-400' : (d.momentum ?? 0) < 0 ? 'text-red-400' : 'text-slate-400'}>
+                          {(d.momentum ?? 0) > 0 ? `+${d.momentum.toFixed(1)}%` : `${(d.momentum ?? 0).toFixed(1)}%`}
+                        </strong>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

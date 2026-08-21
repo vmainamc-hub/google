@@ -20,7 +20,7 @@ export type SignalState =
 
 export type EngineAgreementState = 'SUPPORT' | 'NEUTRAL' | 'CONFLICT' | 'STRONG_CONFLICT';
 
-export type LosingPressureLevel = 'NORMAL' | 'WATCH' | 'ACTIVE' | 'ABNORMAL';
+export type LosingPressureLevel = 'NORMAL' | 'WATCH' | 'ACTIVE' | 'ABNORMAL' | 'CALM' | 'BUILDING' | 'PRESSURED' | 'HOSTILE';
 
 export type TouchClass = 'FIRST_TOUCH' | 'SUBSEQUENT_TOUCH' | 'NO_MEASURED_DIFFERENCE' | 'INSUFFICIENT_HISTORY';
 
@@ -246,6 +246,8 @@ export interface OpportunityCandidate {
   // Canonical & Losing Side
   canonicalState: CanonicalDigitState;
   losingSide: LosingSideAssessment;
+  pressureField?: import('../lib/precision-edge-v2/pressure-engine').PressureField;
+  digitPsychology?: import('../lib/sentinel/types').ContractPsychology;
   
   // Entry & Trigger
   selectedEntryDigit: Digit | null;
@@ -261,6 +263,11 @@ export interface OpportunityCandidate {
   finalDecision?: FinalDecision;
   recommendedStake?: PositionSizeReport;
   leaderLock?: import('../lib/apex/leader-lock').LeaderLockResult;
+  winningMomentum?: import('../lib/sentinel/winning-side-momentum').WinningSideMomentum;
+  evidenceProfile?: import('../lib/apex/market-state-evidence').EvidenceProfile;
+  governance?: import('../lib/apex/global-veto').SignalGovernanceResult;
+  digitIntel?: import('../lib/apex/digit-intel').DigitIntel;
+  observationState?: import('../lib/sentinel/observation-layer').PropositionObservationState;
   
   // Explanations
   whyNumberOne: string[];

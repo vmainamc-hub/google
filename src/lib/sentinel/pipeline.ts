@@ -18,7 +18,8 @@ import { evaluateEntryTrigger } from './entry-trigger';
 import { computeExecutionSurvival } from './execution-survival';
 import { executionIntegration } from './execution-integration';
 import { resolveExecutionInstruction } from './execution-instruction';
-import { computeDigitPsychology } from './digit-psychology';
+import { contractPsychology } from './digit-psychology';
+import { computePressureField, PRESSURE_WINDOW, PRESSURE_SUB } from '../precision-edge-v2/pressure-engine';
 import { computeLosingSidePressure } from './losing-side-pressure';
 import { evaluateOperatorSpecialDigits } from './operator-special-digits';
 import { computeConvergence } from './convergence';
@@ -33,6 +34,7 @@ import {
   DEFAULT_LEADER_LOCK_CONFIG, 
   LeaderLockCandidateInput 
 } from '../apex/leader-lock';
+import { observationLayer } from './observation-layer';
 
 // Module-level leader-lock state across pipeline execution cycles
 let pipelineLeaderLockState: LeaderLockState | null = null;
@@ -155,8 +157,9 @@ export function runSentinelPipeline(
     );
     const executionInstruction = resolveExecutionInstruction(entryPoint, entryTrigger);
 
-    // 8. Secondary Evidence Dimensions
-    const digitPsychology = computeDigitPsychology(canonicalState);
+    // 8. Secondary Evidence Dimensions with Scarcity & Pressure Field Engine
+    const pressureField = computePressureField(history.map(t => t.digit), PRESSURE_WINDOW, PRESSURE_SUB);
+    const digitPsychology = contractPsychology(contract, canonicalState, pressureField);
     const losingSidePressure = computeLosingSidePressure(contract, canonicalState);
     const specialDigits = evaluateOperatorSpecialDigits(contract, canonicalState);
 
@@ -171,7 +174,7 @@ export function runSentinelPipeline(
     // Convergence
     const convergence = computeConvergence(
       directionStage,
-      digitPsychology,
+      digitPsychology as any,
       entryTrigger,
       setupStage,
       scanDerivation.persistenceScore
@@ -188,14 +191,14 @@ export function runSentinelPipeline(
     let calculatedFinalScore = setupStage.setupScore 
       + comboStage.combinationEdgeBonus 
       + executionIntegrationReport.survivalRankingModifier
-      + digitPsychology.psychologyModifier
+      + digitPsychology.rankingDelta
       + specialDigits.penaltyPoints
       + convergence.convergenceModifier
       + operatorMods.rankingAdjustment
       - scanDerivation.stagnationPenalty; // Subtract stagnation / entropy decay penalty
 
     // Hard cap if auto-blocked or unusable
-    if (dangerStage.isHardBlocked || setupStage.isAutoBlocked) {
+    if (dangerStage.isHardBlocked || setupStage.isAutoBlocked || digitPsychology.hardBlock) {
       calculatedFinalScore = Math.min(25, calculatedFinalScore);
     }
 
@@ -236,6 +239,7 @@ export function runSentinelPipeline(
       executionIntegration: executionIntegrationReport,
       executionInstruction,
       digitPsychology,
+      pressureField,
       losingSidePressure,
       specialDigits,
       convergence,
@@ -297,7 +301,7 @@ export function runSentinelPipeline(
     const candidateInputs: LeaderLockCandidateInput[] = rankedReports.map(r => ({
       key: r.id,
       score: r.finalScore,
-      blocked: r.dangerStage.isHardBlocked || r.setupStage.isAutoBlocked,
+      blocked: r.dangerStage.isHardBlocked || r.setupStage.isAutoBlocked || r.digitPsychology.hardBlock,
       changeClass: r.scanMemory.updateType === 'MATERIAL_CHANGE' ? 'MATERIAL CHANGE' : 'NORMAL UPDATE',
     }));
 
@@ -312,6 +316,14 @@ export function runSentinelPipeline(
 
     rankedReports.forEach(r => {
       r.leaderLock = leaderLock;
+    });
+  }
+
+  // 3. Stateful Market/Proposition Observation Layer
+  if (rankedReports.length > 0) {
+    const { propositionStates } = observationLayer.observeCandidates(rankedReports);
+    rankedReports.forEach(r => {
+      r.observationState = propositionStates.get(r.id);
     });
   }
 
